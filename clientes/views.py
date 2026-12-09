@@ -1,3 +1,4 @@
+import calendar
 from datetime import date, timedelta
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -6,6 +7,18 @@ from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from .forms import ClienteForm
 from .models import Cliente
+
+
+def adicionar_um_mes(data_base: date) -> date:
+    """Soma 1 mês de calendário mantendo o dia (ou ajustando para o último dia do mês)."""
+    mes = data_base.month + 1
+    ano = data_base.year
+    if mes > 12:
+        mes = 1
+        ano += 1
+    ultimo_dia_mes = calendar.monthrange(ano, mes)[1]
+    dia = min(data_base.day, ultimo_dia_mes)
+    return date(ano, mes, dia)
 
 
 @login_required
@@ -107,10 +120,9 @@ def renovar_cliente(request, id):
                 messages.error(request, 'Data inválida informada na renovação.')
                 return redirect('lista_clientes')
         else:
-            if not cliente.data_vencimento or cliente.data_vencimento < hoje:
-                cliente.data_vencimento = hoje + timedelta(days=30)
-            else:
-                cliente.data_vencimento = cliente.data_vencimento + timedelta(days=30)
+            # Se já estava vencido, conta 1 mês a partir de hoje; se ainda está em dia, soma 1 mês no vencimento atual
+            base = hoje if (not cliente.data_vencimento or cliente.data_vencimento < hoje) else cliente.data_vencimento
+            cliente.data_vencimento = adicionar_um_mes(base)
 
         cliente.save()
         messages.success(

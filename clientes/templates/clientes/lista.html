@@ -165,11 +165,11 @@
                                             </p>
                                             <label for="nova_data_{{ cliente.id }}" class="form-label fw-semibold">Escolher data exata do próximo vencimento (opcional):</label>
                                             <input type="date" id="nova_data_{{ cliente.id }}" name="nova_data" class="form-control">
-                                            <div class="form-text">Deixe em branco e clique em "Renovar +30 dias" para somar 30 dias automaticamente.</div>
+                                            <div class="form-text">Se deixar em branco, o vencimento será renovado automaticamente para o mesmo dia do próximo mês.</div>
                                         </div>
-                                        <div class="modal-footer justify-content-between">
-                                            <button type="submit" class="btn btn-outline-success">Renovar +30 dias (Padrão)</button>
-                                            <button type="submit" class="btn btn-success">Confirmar Renovação</button>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                            <button type="submit" class="btn btn-success">Renovar</button>
                                         </div>
                                     </form>
                                 </div>
