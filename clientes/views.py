@@ -1,17 +1,48 @@
+from datetime import date, timedelta
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from .forms import ClienteForm
 from .models import Cliente
 
 
+@login_required
 def lista_clientes(request):
     busca = request.GET.get('q', '').strip()
-    clientes_qs = Cliente.objects.all().order_by('-criado_em')
+    filtro = request.GET.get('filtro', 'todos').strip()
+    hoje = date.today()
+    limite_vencendo = hoje + timedelta(days=3)
+
+    todos_clientes = Cliente.objects.all()
+    total_clientes = todos_clientes.count()
+    total_vencidos = todos_clientes.filter(data_vencimento__lt=hoje).count()
+    total_vencendo = todos_clientes.filter(
+        data_vencimento__gte=hoje,
+        data_vencimento__lte=limite_vencendo
+    ).count()
+    receita_prevista = (
+        todos_clientes.filter(status='ATIVO').aggregate(total=Sum('valor'))['total'] or 0
+    )
+
+    clientes_qs = todos_clientes.order_by('data_vencimento', '-criado_em')
+
+    if filtro == 'vencidos':
+        clientes_qs = clientes_qs.filter(data_vencimento__lt=hoje)
+    elif filtro == 'vencendo':
+        clientes_qs = clientes_qs.filter(
+            data_vencimento__gte=hoje,
+            data_vencimento__lte=limite_vencendo
+        )
+    elif filtro == 'em_dia':
+        clientes_qs = clientes_qs.filter(data_vencimento__gt=limite_vencendo)
 
     if busca:
         clientes_qs = clientes_qs.filter(
-            Q(nome__icontains=busca) | Q(usuario_acesso__icontains=busca)
+            Q(nome__icontains=busca)
+            | Q(usuario_acesso__icontains=busca)
+            | Q(whatsapp__icontains=busca)
         )
 
     paginator = Paginator(clientes_qs, 10)
@@ -21,15 +52,22 @@ def lista_clientes(request):
     context = {
         'page_obj': page_obj,
         'busca': busca,
+        'filtro': filtro,
+        'total_clientes': total_clientes,
+        'total_vencidos': total_vencidos,
+        'total_vencendo': total_vencendo,
+        'receita_prevista': receita_prevista,
     }
     return render(request, 'clientes/lista.html', context)
 
 
+@login_required
 def criar_cliente(request):
     if request.method == 'POST':
         form = ClienteForm(request.POST)
         if form.is_valid():
-            form.save()
+            cliente = form.save()
+            messages.success(request, f'Cliente "{cliente.nome}" cadastrado com sucesso!')
             return redirect('lista_clientes')
     else:
         form = ClienteForm()
@@ -37,12 +75,14 @@ def criar_cliente(request):
     return render(request, 'clientes/form.html', {'form': form, 'titulo': 'Novo Cliente'})
 
 
+@login_required
 def editar_cliente(request, id):
     cliente = get_object_or_404(Cliente, id=id)
     if request.method == 'POST':
         form = ClienteForm(request.POST, instance=cliente)
         if form.is_valid():
             form.save()
+            messages.success(request, f'Dados de "{cliente.nome}" atualizados!')
             return redirect('lista_clientes')
     else:
         form = ClienteForm(instance=cliente)
@@ -50,10 +90,42 @@ def editar_cliente(request, id):
     return render(request, 'clientes/form.html', {'form': form, 'titulo': f'Editar: {cliente.nome}'})
 
 
+@login_required
+def renovar_cliente(request, id):
+    cliente = get_object_or_404(Cliente, id=id)
+    if request.method == 'POST':
+        nova_data_str = request.POST.get('nova_data', '').strip()
+        hoje = date.today()
+
+        if nova_data_str:
+            try:
+                cliente.data_vencimento = date.fromisoformat(nova_data_str)
+            except ValueError:
+                messages.danger(request, 'Data inválida informada na renovação.')
+                return redirect('lista_clientes')
+        else:
+            # Padrão +30 dias caso nenhuma data seja informada
+            if not cliente.data_vencimento or cliente.data_vencimento < hoje:
+                cliente.data_vencimento = hoje + timedelta(days=30)
+            else:
+                cliente.data_vencimento = cliente.data_vencimento + timedelta(days=30)
+
+        cliente.status = 'ATIVO'
+        cliente.save()
+        messages.success(
+            request,
+            f'Plano de "{cliente.nome}" renovado até {cliente.data_vencimento.strftime("%d/%m/%Y")}!'
+        )
+    return redirect('lista_clientes')
+
+
+@login_required
 def excluir_cliente(request, id):
     cliente = get_object_or_404(Cliente, id=id)
     if request.method == 'POST':
+        nome = cliente.nome
         cliente.delete()
+        messages.warning(request, f'Cliente "{nome}" foi excluído.')
         return redirect('lista_clientes')
 
     return render(request, 'clientes/confirmar_exclusao.html', {'cliente': cliente})
