@@ -17,13 +17,14 @@ def lista_clientes(request):
 
     todos_clientes = Cliente.objects.all()
     total_clientes = todos_clientes.count()
+    total_ativos = todos_clientes.filter(data_vencimento__gte=hoje).count()
     total_vencidos = todos_clientes.filter(data_vencimento__lt=hoje).count()
     total_vencendo = todos_clientes.filter(
         data_vencimento__gte=hoje,
         data_vencimento__lte=limite_vencendo
     ).count()
     receita_prevista = (
-        todos_clientes.filter(status='ATIVO').aggregate(total=Sum('valor'))['total'] or 0
+        todos_clientes.filter(data_vencimento__gte=hoje).aggregate(total=Sum('plano'))['total'] or 0
     )
 
     clientes_qs = todos_clientes.order_by('data_vencimento', '-criado_em')
@@ -43,6 +44,7 @@ def lista_clientes(request):
             Q(nome__icontains=busca)
             | Q(usuario_acesso__icontains=busca)
             | Q(whatsapp__icontains=busca)
+            | Q(servidor__icontains=busca)
         )
 
     paginator = Paginator(clientes_qs, 10)
@@ -54,6 +56,7 @@ def lista_clientes(request):
         'busca': busca,
         'filtro': filtro,
         'total_clientes': total_clientes,
+        'total_ativos': total_ativos,
         'total_vencidos': total_vencidos,
         'total_vencendo': total_vencendo,
         'receita_prevista': receita_prevista,
@@ -101,16 +104,14 @@ def renovar_cliente(request, id):
             try:
                 cliente.data_vencimento = date.fromisoformat(nova_data_str)
             except ValueError:
-                messages.danger(request, 'Data inválida informada na renovação.')
+                messages.error(request, 'Data inválida informada na renovação.')
                 return redirect('lista_clientes')
         else:
-            # Padrão +30 dias caso nenhuma data seja informada
             if not cliente.data_vencimento or cliente.data_vencimento < hoje:
                 cliente.data_vencimento = hoje + timedelta(days=30)
             else:
                 cliente.data_vencimento = cliente.data_vencimento + timedelta(days=30)
 
-        cliente.status = 'ATIVO'
         cliente.save()
         messages.success(
             request,

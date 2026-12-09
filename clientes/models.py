@@ -1,32 +1,68 @@
 from datetime import date
+from decimal import Decimal
 from urllib.parse import quote
 from django.db import models
 
 
 class Cliente(models.Model):
-    PLANO_CHOICES = [
-        ('MENSAL', 'Mensal'),
-        ('TRIMESTRAL', 'Trimestral'),
-        ('SEMESTRAL', 'Semestral'),
-        ('ANUAL', 'Anual'),
+    VALOR_PLANO_CHOICES = [
+        (Decimal('20.00'), 'R$ 20,00'),
+        (Decimal('25.00'), 'R$ 25,00'),
+        (Decimal('30.00'), 'R$ 30,00'),
+        (Decimal('35.00'), 'R$ 35,00'),
+        (Decimal('40.00'), 'R$ 40,00'),
+        (Decimal('45.00'), 'R$ 45,00'),
     ]
 
-    STATUS_CHOICES = [
-        ('ATIVO', 'Ativo'),
-        ('VENCIDO', 'Vencido'),
-        ('TESTE', 'Teste'),
-        ('CANCELADO', 'Cancelado'),
+    SERVIDOR_CHOICES = [
+        ('UNITV', 'UNITV'),
+        ('SPARK', 'SPARK'),
+        ('UNIPLAY', 'UNIPLAY'),
+        ('ALPHA SERVER', 'ALPHA SERVER'),
+        ('GENIAL', 'GENIAL'),
+        ('MUNDO GF', 'MUNDO GF'),
+    ]
+
+    DISPOSITIVO_CHOICES = [
+        ('Celular Android', 'Celular Android'),
+        ('Celular iPhone', 'Celular iPhone'),
+        ('Notebook / Computador', 'Notebook / Computador'),
+        ('TV Box', 'TV Box'),
+        ('Fire Stick', 'Fire Stick'),
+        ('TV Roku', 'TV Roku'),
+        ('TV Android', 'TV Android'),
+        ('TV Samsung', 'TV Samsung'),
+        ('TV LG', 'TV LG'),
     ]
 
     usuario_acesso = models.CharField('Usuário de Acesso', max_length=50, unique=True)
     nome = models.CharField('Nome Completo', max_length=100)
     whatsapp = models.CharField('WhatsApp (com DDD)', max_length=20)
-    plano = models.CharField('Plano', max_length=20, choices=PLANO_CHOICES, default='MENSAL')
-    valor = models.DecimalField('Valor (R$)', max_digits=8, decimal_places=2)
-    dispositivo = models.CharField('Dispositivo', max_length=50, blank=True, null=True)
+    plano = models.DecimalField(
+        'Valor do Plano',
+        max_digits=6,
+        decimal_places=2,
+        choices=VALOR_PLANO_CHOICES,
+        default=Decimal('35.00')
+    )
+    servidor = models.CharField(
+        'Servidor',
+        max_length=30,
+        choices=SERVIDOR_CHOICES,
+        default='UNITV'
+    )
+    dispositivo = models.CharField(
+        'Dispositivo',
+        max_length=40,
+        choices=DISPOSITIVO_CHOICES,
+        default='TV Box'
+    )
     data_vencimento = models.DateField('Data de Vencimento')
-    status = models.CharField('Status', max_length=20, choices=STATUS_CHOICES, default='ATIVO')
     criado_em = models.DateTimeField('Cadastrado em', auto_now_add=True)
+
+    @property
+    def esta_ativo(self):
+        return self.data_vencimento >= date.today()
 
     @property
     def situacao_vencimento(self):
@@ -51,8 +87,8 @@ class Cliente(models.Model):
         vencimento_str = self.data_vencimento.strftime('%d/%m/%Y') if self.data_vencimento else 'em breve'
         mensagem = (
             f'Olá, {self.nome}! Tudo bem? '
-            f'Passando para lembrar sobre a renovação do seu plano {self.get_plano_display()} '
-            f'(R$ {self.valor}), com vencimento em {vencimento_str}.'
+            f'Passando para lembrar sobre a renovação do seu plano (R$ {self.plano}), '
+            f'com vencimento em {vencimento_str}.'
         )
         return f'https://wa.me/{numeros}?text={quote(mensagem)}'
 

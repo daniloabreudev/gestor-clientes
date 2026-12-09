@@ -10,20 +10,18 @@ class ClienteForm(forms.ModelForm):
             'nome',
             'whatsapp',
             'plano',
-            'valor',
+            'servidor',
             'dispositivo',
             'data_vencimento',
-            'status',
         ]
         widgets = {
             'usuario_acesso': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: joao123', 'required': True}),
             'nome': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nome completo do cliente', 'required': True}),
             'whatsapp': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: 82999998888', 'required': True}),
             'plano': forms.Select(attrs={'class': 'form-select', 'required': True}),
-            'valor': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'placeholder': '35.00', 'required': True}),
-            'dispositivo': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: TV Box, Celular, Smart TV'}),
+            'servidor': forms.Select(attrs={'class': 'form-select', 'required': True}),
+            'dispositivo': forms.Select(attrs={'class': 'form-select', 'required': True}),
             'data_vencimento': forms.DateInput(attrs={'class': 'form-control', 'type': 'date', 'required': True}, format='%Y-%m-%d'),
-            'status': forms.Select(attrs={'class': 'form-select'}),
         }
 
     def clean_whatsapp(self):
