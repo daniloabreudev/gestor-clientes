@@ -1,6 +1,7 @@
 from django.core.paginator import Paginator
 from django.db.models import Q
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+from .forms import ClienteForm
 from .models import Cliente
 
 
@@ -22,3 +23,15 @@ def lista_clientes(request):
         'busca': busca,
     }
     return render(request, 'clientes/lista.html', context)
+
+
+def criar_cliente(request):
+    if request.method == 'POST':
+        form = ClienteForm(request.POST)
+        if form.is_valid():
+            form.save()
+            return redirect('lista_clientes')
+    else:
+        form = ClienteForm()
+
+    return render(request, 'clientes/form.html', {'form': form, 'titulo': 'Novo Cliente'})
