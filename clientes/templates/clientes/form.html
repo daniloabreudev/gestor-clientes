@@ -1,55 +1,93 @@
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ titulo }} — Gestor de Clientes</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
+{% extends 'clientes/base.html' %}
 
-    <nav class="navbar navbar-dark bg-dark mb-4">
-        <div class="container">
-            <a class="navbar-brand fw-bold" href="{% url 'lista_clientes' %}">Gestor de Clientes</a>
-            <a href="{% url 'lista_clientes' %}" class="btn btn-outline-light btn-sm">Voltar para Lista</a>
-        </div>
-    </nav>
+{% block title %}{{ titulo }} — TeleFlix Gestor{% endblock %}
 
-    <div class="container pb-5">
-        <div class="row justify-content-center">
-            <div class="col-md-8">
-                <div class="card shadow-sm">
-                    <div class="card-header bg-dark text-white">
-                        <h2 class="h5 mb-0">{{ titulo }}</h2>
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-9 col-lg-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0 fs-6">{{ titulo }}</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    {% csrf_token %}
+
+                    <div class="row g-3">
+                        <div class="col-md-7">
+                            <label class="form-label fw-semibold">Nome do Cliente *</label>
+                            {{ form.nome }}
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label fw-semibold">WhatsApp</label>
+                            {{ form.whatsapp }}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Servidor *</label>
+                            {{ form.servidor }}
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Dispositivo *</label>
+                            {{ form.dispositivo }}
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Aplicativo *</label>
+                            {{ form.aplicativo }}
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Plano Cadastrado</label>
+                            {{ form.plano_escolhido }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Valor Cobrado (R$) *</label>
+                            {{ form.plano }}
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Onde conheceu? *</label>
+                            {{ form.onde_conheceu }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Data de Vencimento *</label>
+                            {{ form.data_vencimento }}
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Observações</label>
+                            {{ form.observacoes }}
+                        </div>
                     </div>
-                    <div class="card-body">
-                        <form method="POST">
-                            {% csrf_token %}
 
-                            {% for field in form %}
-                            <div class="mb-3">
-                                <label for="{{ field.id_for_label }}" class="form-label fw-semibold">
-                                    {{ field.label }}
-                                </label>
-                                {{ field }}
-                                {% if field.errors %}
-                                <div class="text-danger small mt-1">
-                                    {{ field.errors }}
-                                </div>
-                                {% endif %}
-                            </div>
-                            {% endfor %}
+                    {% if form.errors %}
+                        <div class="alert alert-danger mt-3 py-2 small">
+                            Corrija os campos destacados antes de salvar.
+                        </div>
+                    {% endif %}
 
-                            <div class="d-flex justify-content-end gap-2 mt-4">
-                                <a href="{% url 'lista_clientes' %}" class="btn btn-secondary">Cancelar</a>
-                                <button type="submit" class="btn btn-success">Salvar Cliente</button>
-                            </div>
-                        </form>
+                    <div class="d-flex justify-content-end gap-2 mt-4">
+                        <a href="{% url 'lista_clientes' %}" class="btn btn-outline-secondary">Cancelar</a>
+                        <button type="submit" class="btn btn-success">Salvar Cliente</button>
                     </div>
-                </div>
+                </form>
             </div>
         </div>
     </div>
+</div>
 
-</body>
-</html>
+<script>
+    const planosValores = {{ planos_valores_json|safe }};
+    const selectPlano = document.getElementById('id_plano_escolhido');
+    const inputValor = document.getElementById('id_plano');
+
+    if (selectPlano && inputValor) {
+        selectPlano.addEventListener('change', function () {
+            const valor = planosValores[this.value];
+            if (valor) {
+                inputValor.value = valor;
+            }
+        });
+    }
+</script>
+{% endblock %}

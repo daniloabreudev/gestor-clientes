@@ -1,96 +1,113 @@
-from datetime import date
-from decimal import Decimal
-from urllib.parse import quote
 from django.db import models
 
 
+class Servidor(models.Model):
+    nome = models.CharField('Nome do Servidor', max_length=60, unique=True)
+    ativo = models.BooleanField('Ativo', default=True)
+
+    class Meta:
+        ordering = ['nome']
+        verbose_name = 'Servidor'
+        verbose_name_plural = 'Servidores'
+
+    def __str__(self):
+        return self.nome
+
+
+class Aplicativo(models.Model):
+    nome = models.CharField('Nome do Aplicativo', max_length=60, unique=True)
+    ativo = models.BooleanField('Ativo', default=True)
+
+    class Meta:
+        ordering = ['nome']
+        verbose_name = 'Aplicativo'
+        verbose_name_plural = 'Aplicativos'
+
+    def __str__(self):
+        return self.nome
+
+
+class Plano(models.Model):
+    nome = models.CharField('Nome do Plano', max_length=80, unique=True)
+    valor = models.DecimalField('Valor Padrão (R$)', max_digits=8, decimal_places=2, default=35.00)
+    ativo = models.BooleanField('Ativo', default=True)
+
+    class Meta:
+        ordering = ['valor', 'nome']
+        verbose_name = 'Plano'
+        verbose_name_plural = 'Planos'
+
+    def __str__(self):
+        return f'{self.nome} — R$ {self.valor}'
+
+
 class Cliente(models.Model):
-    VALOR_PLANO_CHOICES = [
-        (Decimal('20.00'), 'R$ 20,00'),
-        (Decimal('25.00'), 'R$ 25,00'),
-        (Decimal('30.00'), 'R$ 30,00'),
-        (Decimal('35.00'), 'R$ 35,00'),
-        (Decimal('40.00'), 'R$ 40,00'),
-        (Decimal('45.00'), 'R$ 45,00'),
+    DISPOSITIVOS_CHOICES = [
+        ('SMART_TV', 'Smart TV'),
+        ('TV_BOX', 'TV Box'),
+        ('CELULAR', 'Celular'),
+        ('COMPUTADOR', 'Computador'),
+        ('FIRE_STICK', 'Fire Stick / Mi Stick'),
+        ('TABLET', 'Tablet'),
+        ('OUTRO', 'Outro'),
     ]
 
-    SERVIDOR_CHOICES = [
-        ('UNITV', 'UNITV'),
-        ('SPARK', 'SPARK'),
-        ('UNIPLAY', 'UNIPLAY'),
-        ('ALPHA SERVER', 'ALPHA SERVER'),
-        ('GENIAL', 'GENIAL'),
-        ('MUNDO GF', 'MUNDO GF'),
+    ONDE_CONHECEU_CHOICES = [
+        ('MARKETPLACE_FACEBOOK', 'Marketplace Facebook'),
+        ('GRUPOS_WHATSAPP', 'Grupos de WhatsApp'),
+        ('DISPARO_PV', 'Disparo em massa no PV'),
+        ('INSTAGRAM', 'Instagram'),
+        ('FACEBOOK', 'Facebook'),
+        ('INDICACAO', 'Indicação'),
+        ('BOCA_A_BOCA', 'Boca a boca'),
+        ('TIKTOK', 'TikTok'),
+        ('YOUTUBE', 'YouTube'),
+        ('TRAFEGO_PAGO', 'Tráfego pago'),
+        ('SITE', 'Site'),
+        ('OUTRO', 'Outro'),
     ]
 
-    DISPOSITIVO_CHOICES = [
-        ('Celular Android', 'Celular Android'),
-        ('Celular iPhone', 'Celular iPhone'),
-        ('Notebook / Computador', 'Notebook / Computador'),
-        ('TV Box', 'TV Box'),
-        ('Fire Stick', 'Fire Stick'),
-        ('TV Roku', 'TV Roku'),
-        ('TV Android', 'TV Android'),
-        ('TV Samsung', 'TV Samsung'),
-        ('TV LG', 'TV LG'),
-    ]
-
-    usuario_acesso = models.CharField('Usuário de Acesso', max_length=50, unique=True)
-    nome = models.CharField('Nome Completo', max_length=100)
-    whatsapp = models.CharField('WhatsApp (com DDD)', max_length=20)
-    plano = models.DecimalField(
-        'Valor do Plano',
-        max_digits=6,
-        decimal_places=2,
-        choices=VALOR_PLANO_CHOICES,
-        default=Decimal('35.00')
-    )
-    servidor = models.CharField(
-        'Servidor',
-        max_length=30,
-        choices=SERVIDOR_CHOICES,
-        default='UNITV'
+    nome = models.CharField('Nome do Cliente', max_length=120)
+    whatsapp = models.CharField('WhatsApp', max_length=25, blank=True, null=True)
+    servidor = models.ForeignKey(
+        Servidor,
+        on_delete=models.PROTECT,
+        verbose_name='Servidor',
+        related_name='clientes',
     )
     dispositivo = models.CharField(
         'Dispositivo',
+        max_length=30,
+        choices=DISPOSITIVOS_CHOICES,
+        default='SMART_TV',
+    )
+    aplicativo = models.ForeignKey(
+        Aplicativo,
+        on_delete=models.PROTECT,
+        verbose_name='Aplicativo',
+        related_name='clientes',
+    )
+    plano_escolhido = models.ForeignKey(
+        Plano,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name='Plano Cadastrado',
+        related_name='clientes',
+    )
+    plano = models.DecimalField('Valor Cobrado (R$)', max_digits=8, decimal_places=2, default=35.00)
+    onde_conheceu = models.CharField(
+        'Onde conheceu?',
         max_length=40,
-        choices=DISPOSITIVO_CHOICES,
-        default='TV Box'
+        choices=ONDE_CONHECEU_CHOICES,
+        default='OUTRO',
     )
     data_vencimento = models.DateField('Data de Vencimento')
-    criado_em = models.DateTimeField('Cadastrado em', auto_now_add=True)
+    observacoes = models.TextField('Observações', blank=True, null=True)
+    criado_em = models.DateTimeField('Criado em', auto_now_add=True)
 
-    @property
-    def esta_ativo(self):
-        return self.data_vencimento >= date.today()
-
-    @property
-    def situacao_vencimento(self):
-        if not self.data_vencimento:
-            return 'SEM_DATA'
-        hoje = date.today()
-        dias_restantes = (self.data_vencimento - hoje).days
-        if dias_restantes < 0:
-            return 'VENCIDO'
-        elif dias_restantes <= 3:
-            return 'VENCENDO'
-        return 'EM_DIA'
-
-    @property
-    def link_whatsapp(self):
-        if not self.whatsapp:
-            return None
-        numeros = ''.join(filter(str.isdigit, self.whatsapp))
-        if not numeros.startswith('55'):
-            numeros = f'55{numeros}'
-
-        vencimento_str = self.data_vencimento.strftime('%d/%m/%Y') if self.data_vencimento else 'em breve'
-        mensagem = (
-            f'Olá, {self.nome}! Tudo bem? '
-            f'Passando para lembrar sobre a renovação do seu plano (R$ {self.plano}), '
-            f'com vencimento em {vencimento_str}.'
-        )
-        return f'https://wa.me/{numeros}?text={quote(mensagem)}'
+    class Meta:
+        ordering = ['data_vencimento', '-criado_em']
 
     def __str__(self):
-        return f'{self.nome} ({self.usuario_acesso})'
+        return f'{self.nome} ({self.servidor})'
